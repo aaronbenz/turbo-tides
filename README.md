@@ -106,6 +106,8 @@ Open **https://aaronbenz.github.io/turbo-tides/** in Chrome or Edge and press **
 - **Updates:** every push to `main` rebuilds the site. An installed copy loads the new version the next time it opens online, with no reinstall. Saves stay put.
 - **Single file:** `npm run build` also writes `dist/Turbo-Tides.html`, a self-contained copy that runs straight from disk.
 
+`node tests/compat-browser.mjs` covers older browsers. It forces the CSS `:has()` fallback on and checks it against native `:has()` through a real race. It also checks that a browser without WebGL 2 gets a card naming what to use instead. The game supports Safari 15 or newer and current Chrome, Edge and Firefox. Safari 15.0–15.3 get small fill-ins for dialogs, `.at()`, `Object.hasOwn` and `randomUUID`.
+
 `npm run site` assembles the web version in `site/`. `node tests/web-browser.mjs` (after `npm run site`) checks the install manifest, the offline cache, that a new version reaches an installed copy, and that saves carried over from the single-file copy never overwrite newer ones.
 
 ## Publishing updates

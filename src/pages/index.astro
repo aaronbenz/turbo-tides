@@ -5,6 +5,7 @@ import '../style.css'
 import KeyGuide from '../KeyGuide.astro'
 import { itemIds, itemNames, itemDescriptions } from '../item-spec.mjs'
 import { icon, autoDriftPicture } from '../art.js'
+import compat from '../compat.js?raw'
 ---
 <!doctype html>
 <html lang="en">
@@ -12,6 +13,7 @@ import { icon, autoDriftPicture } from '../art.js'
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <link rel="icon" href="data:,"/><title>Turbo Tides • Levi's World Cup</title>
 <meta name="theme-color" content="#12204a"/>
+<script is:inline set:html={compat}></script>
 <script is:inline>
   // Web install, offline cache and one-time save transfer from the old
   // file copy. Does nothing in the offline single-file build.
