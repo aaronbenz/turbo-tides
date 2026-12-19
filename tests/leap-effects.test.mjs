@@ -374,3 +374,40 @@ test("car label visibility never re-enables hidden sparks or cosmetic pools", ()
     mesh.material.dispose();
   }
 });
+
+test("a drift's start hop never rolls the car onto its side", () => {
+  const f = fixture();
+  const p = f.race.player;
+  p.drifting = true;
+  p.driftHop = true;
+  p.lift = 3.6;
+  p.height = 0.02;
+  let worst = 0;
+  for (let step = 0; step <= 40; step++) {
+    f.race.time = 20 + step * 0.01;
+    p.height = Math.max(
+      0,
+      0.02 + 3.6 * step * 0.01 - 10.5 * (step * 0.01) ** 2,
+    );
+    if (!p.height) p.driftHop = false;
+    f.effects.update(f.race, 0.01);
+    worst = Math.max(worst, Math.abs(f.body.rotation.z));
+  }
+  assert.ok(worst < 0.3, `drift hop rolled the body ${worst.toFixed(2)} rad`);
+});
+
+test("short item hops bounce instead of half-rolling and snapping back", () => {
+  const f = fixture();
+  const p = f.race.player;
+  p.lift = 6; // about 0.57 s in the air: too short for a full roll
+  p.height = 0.02;
+  let worst = 0;
+  for (let step = 0; step <= 60; step++) {
+    f.race.time = 20 + step * 0.01;
+    const t = step * 0.01;
+    p.height = Math.max(0, 0.02 + 6 * t - 10.5 * t * t);
+    f.effects.update(f.race, 0.01);
+    worst = Math.max(worst, Math.abs(f.body.rotation.z));
+  }
+  assert.ok(worst < 0.3, `short hop rolled the body ${worst.toFixed(2)} rad`);
+});

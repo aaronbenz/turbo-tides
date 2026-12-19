@@ -1,7 +1,14 @@
 import * as T from "three";
-import { BLOOM_BODY_SCALE, SQUASH_SECONDS } from "./item-spec.mjs";
+import {
+  BLOOM_BODY_SCALE,
+  GRAVITY as AIR_GRAVITY,
+  SQUASH_SECONDS,
+} from "./item-spec.mjs";
 
 const PI = Math.PI;
+// A free barrel roll needs this much air to finish wheels-down; shorter hops
+// get a bounce instead of a half-roll that snaps back on landing.
+export const FREE_ROLL_MIN_AIR = 0.9;
 const clamp = T.MathUtils.clamp;
 const NO_PREFS = Object.freeze({});
 const DRIFT_COLORS = [0x9cecff, 0x39cfff, 0xff922e, 0xc45cff];
@@ -231,10 +238,15 @@ export function createCarAnimator(scene, cars) {
       const model = cars[c.id],
         s = states[c.id];
       if (!model || !s) continue;
-      const airborne = c.height > 0,
+      // A drift's little start hop is not a jump: it gets its own bounce below.
+      const airborne = c.height > 0 && !c.driftHop,
         mini = c.shrinkUntil > time,
         flat = c.squashUntil > time;
-      if (airborne && !s.height) s.airAt = time;
+      if (airborne && !s.height) {
+        s.airAt = time;
+        // Expected time in the air, so a free roll finishes before touchdown.
+        s.airFor = c.lift > 0 ? (2 * c.lift) / AIR_GRAVITY : 0;
+      }
       if (!airborne && s.height) {
         s.landAt = time;
         s.bigLanding = s.authoredAir;
@@ -251,7 +263,7 @@ export function createCarAnimator(scene, cars) {
             0,
             1,
           )
-        : clamp((time - s.airAt) / 1.18, 0, 1);
+        : clamp((time - s.airAt) / Math.max(0.2, s.airFor || 1.18), 0, 1);
       const charge = (c.id === 0 ? race.charge : c.charge) || 0;
       const drifting = c.drifting ?? charge > 0.05;
       const tier = clamp(
@@ -331,7 +343,7 @@ export function createCarAnimator(scene, cars) {
             }
             tall *= 1 - 0.18 * (1 - smooth(t / 0.06)) + 0.12 * lift;
             wide *= 1 + 0.08 * (1 - smooth(t / 0.06)) - 0.04 * lift;
-          } else {
+          } else if (s.airFor >= FREE_ROLL_MIN_AIR) {
             s.body.rotation.z += smooth(t) * PI * 2;
             s.body.position.y += 0.7 * Math.sin(t * PI);
             const age = time - s.airAt;
@@ -342,6 +354,9 @@ export function createCarAnimator(scene, cars) {
                   ? 1 + Math.sin(((age - 0.04) / 0.08) * PI) * 0.15
                   : 1 + 0.15 * Math.sin(t * PI);
             wide *= 1 - 0.08 * Math.sin(t * PI);
+          } else {
+            s.body.rotation.x -= 0.1 * Math.sin(t * PI);
+            tall *= 1 + 0.1 * Math.sin(t * PI);
           }
         }
         if (drifting && !airborne && !flat && !c.spin) {
