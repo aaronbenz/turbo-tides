@@ -1,0 +1,127 @@
+---
+import '@fontsource/racing-sans-one/latin-400.css'
+import '@fontsource/nunito/latin-900.css'
+import '../style.css'
+import KeyGuide from '../KeyGuide.astro'
+import { itemIds, itemNames, itemDescriptions } from '../item-spec.mjs'
+import { icon, autoDriftPicture } from '../art.js'
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<link rel="icon" href="data:,"/><title>Turbo Tides • Levi's World Cup</title>
+<meta name="theme-color" content="#12204a"/>
+<script is:inline>
+  // Web install, offline cache and one-time save transfer from the old
+  // file copy. Does nothing in the offline single-file build.
+  (() => {
+    const HOME = "https://aaronbenz.github.io/turbo-tides/";
+    const saved = (k) => k.startsWith("tides") || k.startsWith("worldBest");
+    try {
+      if (location.protocol === "file:") {
+        if (location.hash !== "#migrate") return;
+        const data = {};
+        for (const k of Object.keys(localStorage))
+          if (saved(k)) data[k] = localStorage.getItem(k);
+        const packed = btoa(
+          String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data))),
+        );
+        location.replace(HOME + "#import=" + packed);
+        return;
+      }
+      if (location.protocol !== "https:" && location.hostname !== "localhost")
+        return;
+      const match = location.hash.match(/^#import=([A-Za-z0-9+/=]+)$/);
+      if (match) {
+        history.replaceState(null, "", location.pathname);
+        const empty =
+          !localStorage.getItem("tidesPassport") &&
+          !localStorage.getItem("tidesStars");
+        if (empty) {
+          const bytes = Uint8Array.from(atob(match[1]), (c) => c.charCodeAt(0));
+          const data = JSON.parse(new TextDecoder().decode(bytes));
+          for (const [k, v] of Object.entries(data))
+            if (saved(k) && typeof v === "string") localStorage.setItem(k, v);
+        }
+      }
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = "manifest.webmanifest";
+      document.head.append(link);
+      if ("serviceWorker" in navigator)
+        addEventListener("load", () =>
+          navigator.serviceWorker.register("sw.js").catch(() => {}),
+        );
+    } catch {}
+  })();
+</script>
+</head>
+<body>
+<main id="game">
+<canvas id="view" aria-label="Island race track"></canvas>
+<div id="speedlines" hidden></div>
+<section id="home">
+<div id="logo"><div class="ribbon">LEVI'S WORLD CUP</div>
+<h1>TURBO<br/><span>TIDES</span></h1>
+<button class="primary" id="play" disabled>Loading…</button>
+<div id="paint" aria-label="Car paint"><button aria-label="Cherry"></button><button aria-label="Ocean blue"></button><button aria-label="Mango"></button><button aria-label="Grape"></button></div>
+<div id="bank"></div><div id="best"></div></div>
+<div id="tracks" aria-label="Choose the first race"></div>
+<button id="help" aria-label="Open driver guide">?</button><div id="setup"><button id="level" aria-label="Change difficulty"></button></div>
+<div id="tips"><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span class="easyOnly"><kbd>Space</kbd> Gas</span><span class="easyOnly"><kbd>↑</kbd> Item</span><span class="classicOnly"><kbd>↑</kbd> Gas</span><span><kbd>Shift</kbd> Drift</span><span class="classicOnly"><kbd>Space</kbd> Item</span></div>
+</section>
+<div id="hud" hidden>
+<KeyGuide />
+<div class="panel" id="stats"><b id="rank"></b><span id="lapIcon"></span><span id="lap"></span><span id="starIcon"></span><span id="stars"></span></div>
+<div id="progress"><div id="meter"></div><b id="reward"></b></div><div id="board"></div><div id="stage"></div><div id="effect"></div>
+<div id="message"></div>
+<div id="raceCountdown" hidden aria-live="polite"><b></b><span></span></div>
+<div id="comicReaction" hidden role="status"><span class="reactionArt"></span><strong></strong></div>
+<div id="leapCallout" hidden role="status" aria-live="polite" aria-atomic="true">
+  <span class="leapArt" aria-hidden="true"><span data-leap-art="tier"><Fragment set:html={icon('driftSpark')} /></span><span data-leap-art="release" hidden><Fragment set:html={icon('driftFlame')} /></span><span data-leap-art="landing" hidden><Fragment set:html={icon('megaJump')} /></span></span>
+  <div class="leapWords"><strong></strong><span class="leapDetail"></span></div>
+  <span class="leapPips" aria-hidden="true"><i>✦</i><i>✦</i><i>✦</i></span>
+</div>
+<div id="starBurst" aria-hidden="true" hidden>✦ ★ ✦</div>
+<div id="nextRival" hidden aria-live="polite"></div>
+<div id="weatherWarning" role="status" hidden></div>
+<div id="dial"><div id="speed"></div><small>KM/H</small></div>
+<div id="charge"><i></i></div>
+<button id="item" aria-label="Use item"></button>
+<canvas id="map" width="320" height="320" aria-label="Race map"></canvas>
+<div id="touch"><button id="left">◀</button><button id="right">▶</button><button id="drift">Drift</button><button id="gas">Gas</button></div>
+</div>
+<nav><button id="audio" aria-label="Toggle sound">Sound on</button><button id="pause" hidden aria-label="Pause race">Ⅱ</button></nav>
+<section id="overlay" hidden><div class="card"><small id="subtitle"></small><h2 id="headline"></h2><p id="score"></p>
+<label class="keySetting"><input type="checkbox" checked id="pauseKeys"/> Show driving keys and fingers</label>
+<label class="keySetting"><input type="checkbox" checked id="pauseEasy"/> Easy driving: Space is gas, ↑ uses items</label>
+
+<div class="raceSettings">
+<label class="keySetting"><input type="checkbox" id="pausePitCrew" data-setting="pitCrew" /><span>Two hands + two hands · Pit Crew <kbd>J</kbd> item <kbd>K</kbd> horn</span></label>
+<label class="keySetting"><input type="checkbox" id="pauseRejoin" data-setting="rejoinAssist" checked/><span>↪ Help me rejoin</span></label>
+<label class="keySetting"><input type="checkbox" id="pauseGentle" data-setting="gentleEffects" /><span>◌ Gentle effects</span></label>
+</div>
+<div id="finishHighlight" hidden role="status"></div>
+<div id="results"></div><button class="primary" id="again">Race again</button><button id="exit">Main menu</button></div></section>
+<dialog id="guide"><button id="close" aria-label="Close guide">×</button><h2>Driver guide</h2>
+<label class="keySetting"><input type="checkbox" checked id="helpKeys"/> Show driving keys and fingers</label>
+<label class="keySetting"><input type="checkbox" checked id="helpEasy"/> Easy driving: Space is gas, ↑ uses items</label>
+
+<div class="raceSettings">
+<label class="keySetting"><input type="checkbox" id="helpPitCrew" data-setting="pitCrew" /><span>Two hands + two hands · Pit Crew <kbd>J</kbd> item <kbd>K</kbd> horn</span></label>
+<label class="keySetting"><input type="checkbox" id="helpRejoin" data-setting="rejoinAssist" checked/><span>↪ Help me rejoin</span></label>
+<label class="keySetting"><input type="checkbox" id="helpGentle" data-setting="gentleEffects" /><span>◌ Gentle effects</span></label>
+</div>
+
+<p class="easyOnly">Hold Space for gas with your thumb and steer with ← →. Press ↑ to use your item. Brake with ↓. Release the gas to coast. Press Space on 1 for a flying start. Hold a hard turn at speed, then straighten to boost. Shift also drifts.</p>
+<p class="classicOnly">Hold ↑ for gas, steer with ← → and brake with ↓. Release the gas to coast. Press ↑ on 1 for a flying start. Hold Shift through a turn and release for turbo.</p>
+<div class="autoDriftLesson easyOnly"><Fragment set:html={autoDriftPicture()} /><div><strong>Turn. Spark. BOOST!</strong><p>Hold a hard turn, then straighten to boost.</p><span class="driftPalette"><i>✦ Spark</i><i>✦✦ Blaze</i><i>✦✦✦ ULTRA</i></span></div></div>
+<p>Green lanes cut across the shoulder. Orange launches you. Cyan gives you speed. White ice makes you slide.</p>
+<div id="catalog">{itemIds.map(id => <div><Fragment set:html={icon(id)} /><div><strong>{itemNames[id]}</strong><br/>{itemDescriptions[id]}</div></div>)}</div>
+<details id="passportGarage"><summary>Island passport · flags + car extras</summary><div id="passport"></div></details>
+<p>First car to a box breaks it. It returns in 3 seconds. Hold one item at a time. Press during the shuffle to reveal and use right away. Three dots mean three separate presses. Press <span class="easyOnly">↑</span><span class="classicOnly">Space</span> or tap the slot. Pit Crew lets a grown-up help with J for items and K for a horn. Every five stars add 1.7 seconds of turbo. Finish the race to save your stars. Unlock blue paint at 10, gold at 20 and purple at 30.</p>
+</dialog>
+</main>
+<script>import '../game.js'</script>
+</body></html>

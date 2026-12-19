@@ -1,0 +1,49 @@
+---
+import { autoDriftPicture } from "./art.js"
+const arrows = [
+  { action: "gas", finger: "Middle", label: "Gas", easyLabel: "Item", direction: "up", angle: 0 },
+  { action: "left", finger: "Pointer", label: "Left", angle: -90 },
+  { action: "brake", finger: "Middle", label: "Brake", direction: "down", angle: 180 },
+  { action: "right", finger: "Ring", label: "Right", angle: 90 },
+]
+---
+<aside id="keyGuide" aria-label="Right hand driving keys">
+  <div class="glove">
+    <svg viewBox="0 0 100 108" aria-hidden="true">
+      <g stroke="#09163b" stroke-width="3" stroke-linejoin="round">
+        <path fill="#fafcff" d="M29 86 5 61C-2 52 8 43 16 49l10 9V24a9 9 0 0 1 18 0v-12a9 9 0 0 1 18 0v11a9 9 0 0 1 18 0v15a8 8 0 0 1 16 0v24q0 13-14 25l-2 14H32Z"/>
+        <path fill="#bed9ff" stroke="none" d="M15 68q42 28 79-13v8q0 12-15 25H33Z"/>
+        <path d="M44 23v22m18-23v21m18-6v13" stroke-linecap="round"/>
+        <rect x="28" y="84" width="56" height="20" rx="6" fill="#4574ee"/>
+        <path fill="#ffdf32" stroke="none" d="m58 82-12 13h9l-3 10 15-14h-9Z"/>
+        <circle class="pointer" cx="35" cy="26" r="7.6"/>
+        <circle class="middle" cx="53" cy="14" r="7.6"/>
+        <circle class="ring" cx="71" cy="25" r="7.6"/>
+      </g>
+    </svg>
+    Right hand
+    <div class="autoDriftHint easyOnly" aria-label="Auto-drift: hold a hard turn at speed, then straighten to boost">
+      <Fragment set:html={autoDriftPicture()} />
+      <span>Turn → boost!</span>
+    </div>
+  </div>
+  <div class="arrowPad">
+    {arrows.map(({ action, finger, label, easyLabel, direction, angle }) => (
+      <div class={finger.toLowerCase()} data-action={action} id={direction === "up" ? "upCap" : undefined}>
+        {action !== "brake" && <span>{finger}</span>}
+        <kbd aria-label={`${finger} finger, ${direction ?? action} arrow`}>
+          <svg width=".82em" height=".82em" viewBox="0 0 24 24" aria-hidden="true">
+            <path transform={`rotate(${angle} 12 12)`} d="M12 21V3M4 11l8-8 8 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </kbd>
+        {easyLabel ? <>
+          <em class="classicOnly">{label}</em><em class="easyOnly">{easyLabel}</em>
+        </> : label}
+      </div>
+    ))}
+    <div class="thumb space easyOnly" data-action="gas">
+      <kbd aria-label="Thumb, space bar">space</kbd>
+      Gas • thumb
+    </div>
+  </div>
+</aside>
