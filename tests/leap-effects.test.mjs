@@ -411,3 +411,31 @@ test("short item hops bounce instead of half-rolling and snapping back", () => {
   }
   assert.ok(worst < 0.3, `short hop rolled the body ${worst.toFixed(2)} rad`);
 });
+
+test("drift yaw eases to 26 degrees into the corner and unwinds without tipping", () => {
+  for (const gentleEffects of [false, true]) {
+    const f = fixture();
+    const p = f.race.player;
+    Object.assign(p, { drifting: true, driftDirection: 1 });
+    f.effects.update(f.race, 0, { gentleEffects });
+    let previous = 0;
+    for (let i = 0; i < 90; i++) {
+      f.race.time += 1 / 120;
+      f.effects.update(f.race, 1 / 120, { gentleEffects });
+      assert.ok(Math.abs(f.body.rotation.y - previous) < 0.04);
+      assert.ok(Math.abs(f.body.rotation.z) < 0.06);
+      previous = f.body.rotation.y;
+    }
+    assert.ok(previous < (gentleEffects ? -0.25 : -0.45));
+    p.drifting = false;
+    f.race.time += 1 / 120;
+    f.effects.update(f.race, 1 / 120, { gentleEffects });
+    assert.ok(Math.abs(f.body.rotation.y - previous) < 0.04);
+    for (let i = 0; i < 90; i++) {
+      f.race.time += 1 / 120;
+      f.effects.update(f.race, 1 / 120, { gentleEffects });
+    }
+    assert.ok(Math.abs(f.body.rotation.y) < 0.001);
+    f.effects.dispose();
+  }
+});

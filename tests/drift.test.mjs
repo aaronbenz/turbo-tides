@@ -19,7 +19,8 @@ function fixture() {
     500,
     (type, data) => events.push({ type, ...data }),
     -1.2,
-    () => 0,
+    // Timing fixtures now declare a real corner: Easy rejects straight holds.
+    () => 0.7,
     0,
     () => 0,
     { rng: createRng(71), assist: false },

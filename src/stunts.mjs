@@ -5,6 +5,7 @@ export const DRIFT_TIER_SECONDS = Object.freeze([0.35, 0.85, 1.5]);
 export const DRIFT_BOOST_SECONDS = Object.freeze([0, 0.6, 1, 1.6]);
 export const AUTO_DRIFT_SECONDS = 0.25;
 export const AUTO_DRIFT_MIN_SPEED = 18;
+export const AUTO_DRIFT_MIN_BEND = 0.35;
 export const DRIFT_HOP_SPEED = 3.6;
 export const LANDING_BOOST_SECONDS = 0.65;
 const BUMPER = 2.1;
@@ -17,6 +18,7 @@ const EPSILON = 1e-9;
 export function initStunts(car, ramps) {
   car.trick = null;
   car.airFrom = null;
+  car.airDriftDirection = 0;
   car.trickPose = { id: null, startedAt: 0, endsAt: 0 };
   car.rampCredits = new Int32Array(ramps.length).fill(-1);
   car.rampIndex = -1;
@@ -46,6 +48,10 @@ export function cancelDrift(race, car) {
 // Item/ordinary terrain launches deliberately discard any ramp trick. An item
 // used in midair cannot reset a ramp's flight and then collect its landing reward.
 export function launch(car, power = 12) {
+  // A small terrain hop interrupts sparks, but keeps the held Easy corner's
+  // trajectory. Otherwise that hop drops the inside-line catch mid-corner.
+  car.airDriftDirection =
+    power <= 12 && car.driftMode === 2 ? car.driftDirection : 0;
   car.trick = null;
   car.airFrom = null;
   car.rampIndex = -1;
@@ -70,6 +76,7 @@ export function advanceFlight(car, dt) {
   }
   car.landingFraction = Math.min(1, flightSeconds(car.height, car.lift) / dt);
   car.height = car.lift = 0;
+  car.airDriftDirection = 0;
   car.landedThisStep = true;
   car.driftHop = false;
 }
@@ -104,11 +111,11 @@ export function updateDrift(race, car, input, dt) {
   }
   const onRoad = !car.off && Math.abs(car.x) <= 7;
   const airborne = car.height > 0 && !car.driftHop;
+  if (car.driftMode && (!onRoad || airborne || car.v <= 12)) {
+    cancelDrift(race, car);
+    return false;
+  }
   if (car.driftMode === 2) {
-    if (!onRoad || airborne || car.v <= 12) {
-      cancelDrift(race, car);
-      return false;
-    }
     if (input.drift) car.driftMode = 1;
     else if (
       !input.autoDrift ||
@@ -124,7 +131,11 @@ export function updateDrift(race, car, input, dt) {
     return false;
   }
   const eligible =
-    steer && car.v > 12 && car.x * steer < 5.94 && onRoad && !airborne;
+    (car.driftMode === 1 || steer) &&
+    car.v > 12 &&
+    (car.driftMode || car.x * steer < 5.94) &&
+    onRoad &&
+    !airborne;
   let chargeTime = dt;
   if (!car.driftMode) {
     if (!eligible || car.height) {
@@ -135,7 +146,9 @@ export function updateDrift(race, car, input, dt) {
       if (
         !input.autoDrift ||
         Math.abs(steer) < 0.95 ||
-        car.v <= AUTO_DRIFT_MIN_SPEED
+        car.v <= AUTO_DRIFT_MIN_SPEED ||
+        race.bend(car.d + 8) * direction < AUTO_DRIFT_MIN_BEND ||
+        race.bend(car.d + 16) * direction < 0.2
       ) {
         car.driftHold = 0;
         return false;
@@ -153,7 +166,10 @@ export function updateDrift(race, car, input, dt) {
     car.lift = DRIFT_HOP_SPEED;
   }
   car.drifting = Boolean(eligible);
-  if (car.drifting) {
+  if (
+    car.drifting &&
+    (Math.abs(steer) > 0.2 || race.bend(car.d + 8) * car.driftDirection > 0.18)
+  ) {
     car.charge = Math.min(1.5, car.charge + chargeTime);
     while (
       car.driftTier < 3 &&

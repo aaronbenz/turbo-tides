@@ -435,7 +435,7 @@ export class Race {
         return d > 4.4 && d < 19 && Math.abs(o.x - c.x) < 1.8;
       });
       let target = this.boost ? BOOST_SPEED : 35;
-      let lateral = steer * (drifting ? 6.8 : 10);
+      let lateral = steer * 10;
       if (c.id) {
         c.think -= dt;
         if (c.think <= 0) {
@@ -453,7 +453,7 @@ export class Race {
         target = c.id ? 12 : 23;
         lateral = 0;
       } else if (c.draft && (c.id || !k.brake)) target += 1.7;
-      let grip = c.hit ? 3 : drifting && !c.id ? 5 : ground.grip;
+      let grip = c.hit ? 3 : ground.grip;
       if (c.zone === "ice" && !c.ghost && !c.height) {
         grip = 2;
         lateral += Math.sin(c.d * 0.13) * 2;

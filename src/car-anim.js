@@ -124,6 +124,7 @@ export function createCarAnimator(scene, cars) {
       bigLanding: false,
       landingMatrix: new T.Matrix4(),
       drifting: false,
+      driftYaw: 0,
       driftAt: -Infinity,
       tier: 0,
       tierAt: -Infinity,
@@ -183,7 +184,7 @@ export function createCarAnimator(scene, cars) {
       restore(s);
       s.height = 0;
       s.mini = s.flat = s.authoredAir = s.bigLanding = s.drifting = false;
-      s.tier = s.releaseTier = 0;
+      s.tier = s.releaseTier = s.driftYaw = 0;
       s.airAt =
         s.landAt =
         s.miniAt =
@@ -232,6 +233,7 @@ export function createCarAnimator(scene, cars) {
     const showTime = presentationTime;
     const density = Math.max(0.25, Math.min(1, prefs.particleScale ?? 1));
     if (lastRace !== race || time < lastTime) reset(race);
+    const elapsed = Math.max(0, Math.min(0.1, time - lastTime));
     lastTime = time;
     for (const p of pools) p.count = 0;
     for (const c of race.cars) {
@@ -367,8 +369,7 @@ export function createCarAnimator(scene, cars) {
             1,
           );
           s.body.position.y += hop < 1 ? Math.sin(hop * PI) * 0.42 : 0;
-          s.body.rotation.z -= slide * 0.16;
-          s.body.rotation.y += slide * 0.13;
+          s.body.rotation.z -= slide * 0.055;
           tall *= 1 - 0.1 * Math.sin(hop * PI);
         }
         if (c.spin && !flat) {
@@ -387,6 +388,17 @@ export function createCarAnimator(scene, cars) {
           s.body.rotation.z += Math.sin(age * 5) * 0.13;
         }
       }
+      // Nose into the corner, tail out. Ease the pose on BOTH edges; it never
+      // changes the travel heading or tips the wheels onto their sides.
+      const driftDirection =
+        c.driftDirection ||
+        Math.sign((c.id === 0 ? race.slide : c.turn) || c.turn || 0);
+      const driftPose = drifting && !airborne && !flat && !c.spin;
+      const targetYaw = driftPose
+        ? -driftDirection * (gentle ? 0.26 : 0.46)
+        : 0;
+      s.driftYaw += (targetYaw - s.driftYaw) * (1 - Math.exp(-10 * elapsed));
+      if (!airborne && !flat && !c.spin) s.body.rotation.y += s.driftYaw;
       if (flat) {
         size = 1;
         wide = 1.06;
@@ -427,6 +439,8 @@ export function createCarAnimator(scene, cars) {
       }
       model.updateWorldMatrix(true, false);
       if (!model.visible) continue;
+      s.body.updateWorldMatrix(true, false);
+      const tailParent = s.body.matrixWorld;
       const parent = model.matrixWorld,
         boosted = (c.id === 0 ? race.boost : c.jet) > 0,
         releaseAge = time - s.releaseAt,
@@ -439,7 +453,7 @@ export function createCarAnimator(scene, cars) {
         for (let side = -1; side <= 1; side += 2) {
           put(
             flames,
-            parent,
+            tailParent,
             side * 0.8,
             0.45,
             player ? 2.25 + speed * 0.16 : 2.5 + speed * 0.7,
@@ -454,7 +468,7 @@ export function createCarAnimator(scene, cars) {
           );
           put(
             flames,
-            parent,
+            tailParent,
             side * 0.8,
             0.45,
             player ? 2.2 + speed * 0.12 : 2.4 + speed * 0.4,
@@ -493,7 +507,7 @@ export function createCarAnimator(scene, cars) {
           for (let side = -1; side <= 1; side += 2)
             put(
               ribbons,
-              parent,
+              tailParent,
               side * 1.35,
               0.17,
               1.2,
@@ -516,7 +530,7 @@ export function createCarAnimator(scene, cars) {
             const size = (0.1 + tier * 0.045) * (1 - t * 0.75);
             put(
               stars,
-              parent,
+              tailParent,
               side * (1.35 + t * (0.25 + tier * 0.12)),
               0.16 + Math.sin(t * PI) * (0.18 + tier * 0.09),
               1.2 + t * (c.id === 0 ? 1.8 : 2.8),
@@ -535,7 +549,7 @@ export function createCarAnimator(scene, cars) {
               for (let j = 0; j < 3; j++)
                 put(
                   stars,
-                  parent,
+                  tailParent,
                   side * (1.5 + j * 0.13),
                   0.24 + (j % 2) * 0.12,
                   1.4 + j * 0.28,
@@ -552,7 +566,7 @@ export function createCarAnimator(scene, cars) {
             const radius = 1 + flash * 2;
             put(
               ribbons,
-              parent,
+              tailParent,
               0,
               0.8,
               0,
@@ -567,7 +581,7 @@ export function createCarAnimator(scene, cars) {
             for (let side = -1; side <= 1; side += 2)
               put(
                 stars,
-                parent,
+                tailParent,
                 side * 1.6,
                 1.1,
                 0.9,

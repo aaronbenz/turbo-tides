@@ -534,7 +534,7 @@ export function createLeapCallouts(root = document, { playerId = 0 } = {}) {
         nextKind === "tier"
           ? root.documentElement?.dataset.controls === "classic"
             ? "Release Shift to boost!"
-            : "Straighten to boost!"
+            : "Let go to boost!"
           : `${payload.seconds.toFixed(1)} s · WHOOSH!`;
     } else return false;
     kind = nextKind;
